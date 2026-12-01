@@ -55,19 +55,11 @@ Seamless multi-device state synchronization.
 
 ## 🚀 Getting Started
 
-### Add dependency
+### Dependency availability
 
-Add the following to your `build.gradle`:
+The documented JitPack dependency for `13.2.0-plus` does not resolve. See [issue #17](https://github.com/thejaustin/ShizukuPlus-API/issues/17) for the dependency error and [issue #18](https://github.com/thejaustin/ShizukuPlus-API/issues/18) for the library publication failure.
 
-```gradle
-repositories {
-    maven { url 'https://jitpack.io' }
-}
-
-dependencies {
-    implementation 'com.github.thejaustin:Shizuku+-API:13.2.0-plus'
-}
-```
+For an example of using the API from source, the [official Shizuku+ build](https://github.com/thejaustin/ShizukuPlus/blob/9dfc606f27cf222432430e0c8b52f16db0c2e6c4/settings.gradle#L59-L84) includes Gradle modules from its `api` submodule. That app revision pins [API commit `caaad6d`](https://github.com/thejaustin/ShizukuPlus-API/tree/caaad6d7f6cd0331686e82f00a43b89a16005d98). An app using a published Maven dependency still needs a release with a resolvable POM and AAR.
 
 ## 🛠️ Usage Examples
 
