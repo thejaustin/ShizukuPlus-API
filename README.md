@@ -75,15 +75,23 @@ if (ids != null && ids.length > 0) {
 
 Add the following to your `build.gradle`:
 
+Shizuku+-API is published through [JitPack](https://jitpack.io/#thejaustin/ShizukuPlus-API). Each library is its own module:
+
 ```gradle
 repositories {
     maven { url 'https://jitpack.io' }
 }
 
 dependencies {
-    implementation 'com.github.thejaustin:Shizuku+-API:13.2.0-plus'
+    def shizukuPlus = '13.2.0-plus'
+    implementation "com.github.thejaustin.ShizukuPlus-API:api:$shizukuPlus"
+    implementation "com.github.thejaustin.ShizukuPlus-API:provider:$shizukuPlus" // ShizukuProvider for the manifest
 }
 ```
+
+`api` brings in `aidl` and `shared` itself. Any tag or commit of this repository can be used as the version; JitPack builds only the library modules (see `jitpack.yml`), so the demo app and `rish` are not part of the published set.
+
+The [Shizuku+ app](https://github.com/thejaustin/ShizukuPlus) builds against this repository as a pinned source submodule rather than through JitPack.
 
 ## 🛠️ Usage Examples
 
