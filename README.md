@@ -53,11 +53,29 @@ Advanced memory and process management.
 Seamless multi-device state synchronization.
 *   **Capabilities**: Sync app states and privileged task handoffs between devices running Shizuku+.
 
+### 9. Task Manager Plus (Recents)
+Read and control the recent-tasks list, for launchers and replacement recents screens.
+*   **Capabilities**: List recent tasks, read task thumbnails, bring a task to the front, remove a task.
+*   **Feature flag**: `task_manager_plus` (on by default); scope: `activity_manager`.
+*   **Bundle keys**: `Tasks.KEY_TASK_IDS` (`int[]`), `Tasks.KEY_COMPONENTS` (`String[]`, parallel), `Tasks.KEY_BUFFER` (`HardwareBuffer`).
+
+```java
+Bundle recents = ShizukuPlusAPI.Tasks.getRecentTasks(20, 0);
+int[] ids = recents.getIntArray(ShizukuPlusAPI.Tasks.KEY_TASK_IDS);
+String[] components = recents.getStringArray(ShizukuPlusAPI.Tasks.KEY_COMPONENTS);
+if (ids != null && ids.length > 0) {
+    HardwareBuffer thumb = ShizukuPlusAPI.Tasks.getTaskThumbnail(ids[0]); // close() when done
+    ShizukuPlusAPI.Tasks.startTaskFromRecents(ids[0], null);
+}
+```
+
 ## 🚀 Getting Started
 
 ### Add dependency
 
 Add the following to your `build.gradle`:
+
+Shizuku+-API is published through [JitPack](https://jitpack.io/#thejaustin/ShizukuPlus-API). Each library is its own module:
 
 ```gradle
 repositories {
@@ -65,9 +83,15 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.thejaustin:Shizuku+-API:13.2.0-plus'
+    def shizukuPlus = '13.2.0-plus'
+    implementation "com.github.thejaustin.ShizukuPlus-API:api:$shizukuPlus"
+    implementation "com.github.thejaustin.ShizukuPlus-API:provider:$shizukuPlus" // ShizukuProvider for the manifest
 }
 ```
+
+`api` brings in `aidl` and `shared` itself. Any tag or commit of this repository can be used as the version; JitPack builds only the library modules (see `jitpack.yml`), so the demo app and `rish` are not part of the published set.
+
+The [Shizuku+ app](https://github.com/thejaustin/ShizukuPlus) builds against this repository as a pinned source submodule rather than through JitPack.
 
 ## 🛠️ Usage Examples
 

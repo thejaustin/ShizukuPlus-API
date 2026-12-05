@@ -47,6 +47,10 @@ dependencyResolutionManagement {
     }
 }
 
-include ":aidl", ":shared", ":api", ":provider", ":rish"
-include ":demo", ":demo-hidden-api-stub"
-include ":server-shared"
+include ":aidl", ":shared", ":api", ":provider"
+// JitPack publishes only the library modules. The demo app and rish need the NDK and are
+// never published, and a configuration error in any included project blocks every artifact.
+if (System.getenv("JITPACK") == null) {
+    include ":rish", ":server-shared"
+    include ":demo", ":demo-hidden-api-stub"
+}
