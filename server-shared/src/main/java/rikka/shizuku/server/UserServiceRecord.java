@@ -52,11 +52,27 @@ public abstract class UserServiceRecord {
     private volatile int bindGeneration = 0;
     private final Set<IBinder> pendingRetryBinders = ConcurrentHashMap.newKeySet();
 
+    /**
+     * UUID.randomUUID() needs SecureRandom, and on some Android 8.1/9 builds Conscrypt's native
+     * library can't load inside app_process, so it throws a LinkageError on every call. Fall back
+     * to a weaker random token there rather than failing every bindUserService.
+     */
+    private static String newToken() {
+        String random;
+        try {
+            random = UUID.randomUUID().toString();
+        } catch (LinkageError e) {
+            java.util.Random r = new java.util.Random(System.nanoTime() ^ android.os.Process.myPid());
+            random = new UUID(r.nextLong() ^ System.nanoTime(), r.nextLong()).toString();
+        }
+        return random + "-" + System.currentTimeMillis();
+    }
+
     public UserServiceRecord(int versionCode, boolean daemon, String packageName, int userId) {
         this.versionCode = versionCode;
         this.packageName = packageName;
         this.userId = userId;
-        this.token = UUID.randomUUID().toString() + "-" + System.currentTimeMillis();
+        this.token = newToken();
         this.deathRecipient = () -> {
             LOGGER.v("Binder for service record %s is dead", token);
             removeSelf();
