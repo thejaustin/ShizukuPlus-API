@@ -57,8 +57,8 @@ interface IDeviceControlPlus {
 
     /**
      * Switch the USB function.
-     * Valid values: "mtp", "adb", "charging", "none", "rndis", "midi".
-     * Uses 'svc usb setFunctions <function>'.
+     * Valid values: "mtp", "ptp", "charging", "none", "rndis", "midi". Returns false when Android
+     * refuses. USB debugging is a separate setting and isn't changed here.
      */
     boolean setUsbFunction(String function);
 
@@ -155,4 +155,35 @@ interface IDeviceControlPlus {
      * Returns null if the key does not exist or the call fails.
      */
     String getSetting(String namespace, String key);
+
+    // New methods go at the end: the transaction codes of the ones above follow their order.
+
+    /** Turns location on or off for the calling user. */
+    boolean setLocationEnabled(boolean enabled);
+
+    /** Dark theme: "yes", "no" or "auto". */
+    boolean setNightMode(String mode);
+
+    /** Do Not Disturb: "none" (total silence), "priority", "alarms" or "off". */
+    boolean setDoNotDisturb(String mode);
+
+    /** Battery saver. Android may refuse while the phone is charging. */
+    boolean setBatterySaverEnabled(boolean enabled);
+
+    /** Extra dim. {@code level} is 0-100, or -1 to keep the current one. */
+    boolean setExtraDim(boolean enabled, int level);
+
+    boolean setAlwaysOnDisplayEnabled(boolean enabled);
+
+    /** Turns the screen off and locks the phone. */
+    boolean lockScreen();
+
+    /** Turns the screen on; the lock screen stays. */
+    boolean wakeScreen();
+
+    /** Restarts System UI. Whatever is on screen flickers for a moment. */
+    boolean restartSystemUi();
+
+    /** Removes a setting, so Android goes back to its default. */
+    boolean deleteSetting(String namespace, String key);
 }

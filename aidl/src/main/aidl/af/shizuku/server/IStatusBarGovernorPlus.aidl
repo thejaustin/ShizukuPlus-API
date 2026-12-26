@@ -46,4 +46,15 @@ interface IStatusBarGovernorPlus {
      * Clamps to valid range automatically.
      */
     boolean moveTileToPosition(String tileSpec, int position);
+
+    // New methods go at the end: the transaction codes of the ones above follow their order.
+
+    /**
+     * Stops the notification shade from opening while {@code token}'s process is alive. Unlike
+     * disableExpansion, Android itself undoes this when the app crashes or is closed.
+     */
+    boolean setExpansionDisabled(boolean disabled, IBinder token);
+
+    /** Opens the notification shade. */
+    boolean expandNotifications();
 }

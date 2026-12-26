@@ -62,4 +62,7 @@ interface IOverlayManagerPlus {
 
     /** The caller's resource overlays, as "name:true" (on) or "name:false" (off). */
     List<String> getResourceOverlays();
+
+    /** The value {@code resourceName} ("package:type/name") has with every active overlay applied, or null. */
+    String lookupResource(String packageName, String resourceName);
 }

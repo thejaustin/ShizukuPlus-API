@@ -44,4 +44,15 @@ interface IWindowManagerPlus {
      * Get a list of visible windows and their basic properties.
      */
     Bundle getVisibleWindows();
+
+    // New methods go at the end: the transaction codes of the ones above follow their order.
+
+    /** Whether {@code feature} (see getSupportedFeatures) does something on this device. */
+    boolean isFeatureSupported(String feature);
+
+    /**
+     * The features this device's Android really has, so apps can hide the rest: "force_resizable",
+     * "pin_to_region", "bubble", "always_on_top", "immersive_mode", "dex_high_refresh_rate".
+     */
+    List<String> getSupportedFeatures();
 }
