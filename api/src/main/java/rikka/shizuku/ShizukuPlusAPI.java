@@ -335,6 +335,58 @@ public class ShizukuPlusAPI {
             return false;
         }
 
+        /**
+         * Create or replace one of this app's resource overlays and turn it on (Android 12+, root server).
+         * The arrays are parallel; see IOverlayManagerPlus for names, types and values.
+         *
+         * @return false when Shizuku+ isn't connected or is too old to have this
+         * @throws UnsupportedOperationException when the server doesn't run as root
+         * @throws RuntimeException              when an argument is wrong or the system refuses
+         */
+        public static boolean setResourceOverlay(
+                @NonNull String name, @NonNull String targetPackage,
+                @NonNull String[] resourceNames, @NonNull int[] types, @NonNull String[] values) {
+            IOverlayManagerPlus s = getService();
+            if (s != null) {
+                try { return s.setResourceOverlay(name, targetPackage, resourceNames, types, values); }
+                catch (RemoteException e) { Log.w(TAG, "setResourceOverlay " + name, e); }
+            }
+            return false;
+        }
+
+        /** Turn one of this app's resource overlays on or off. Throws like {@link #setResourceOverlay}. */
+        public static boolean setResourceOverlayEnabled(@NonNull String name, boolean enabled) {
+            IOverlayManagerPlus s = getService();
+            if (s != null) {
+                try { return s.setResourceOverlayEnabled(name, enabled); }
+                catch (RemoteException e) { Log.w(TAG, "setResourceOverlayEnabled " + name, e); }
+            }
+            return false;
+        }
+
+        /** Turn off and delete one of this app's resource overlays. Throws like {@link #setResourceOverlay}. */
+        public static boolean removeResourceOverlay(@NonNull String name) {
+            IOverlayManagerPlus s = getService();
+            if (s != null) {
+                try { return s.removeResourceOverlay(name); }
+                catch (RemoteException e) { Log.w(TAG, "removeResourceOverlay " + name, e); }
+            }
+            return false;
+        }
+
+        /** This app's resource overlays as "name:true" or "name:false". Throws like {@link #setResourceOverlay}. */
+        @NonNull
+        public static List<String> getResourceOverlays() {
+            IOverlayManagerPlus s = getService();
+            if (s != null) {
+                try {
+                    List<String> overlays = s.getResourceOverlays();
+                    if (overlays != null) return overlays;
+                } catch (RemoteException e) { Log.w(TAG, "getResourceOverlays", e); }
+            }
+            return Collections.emptyList();
+        }
+
         /** [Ghost Bridge] Prepares an OverlayFS shadow mount for rootless system modification simulation. */
         public static boolean prepareShadowMount(@NonNull String callingPackage, @NonNull String partition) {
             IOverlayManagerPlus s = getService();
