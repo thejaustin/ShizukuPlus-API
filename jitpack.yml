@@ -1,0 +1,6 @@
+# JitPack build for the published library modules (api, aidl, shared, provider).
+# Coordinates: com.github.thejaustin.ShizukuPlus-API:<module>:<tag or commit>
+jdk:
+  - openjdk21
+install:
+  - ./gradlew --no-daemon :aidl:publishToMavenLocal :shared:publishToMavenLocal :api:publishToMavenLocal :provider:publishToMavenLocal
