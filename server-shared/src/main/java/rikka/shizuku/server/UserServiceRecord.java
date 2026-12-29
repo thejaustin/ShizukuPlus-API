@@ -67,7 +67,7 @@ public abstract class UserServiceRecord {
         return random + "-" + System.currentTimeMillis();
     }
 
-    /** The token gates who gets the service binder, so prefer the kernel's CSPRNG over Random. */
+    /** The token gates who gets the service binder, so it only ever comes from a secure source. */
     private static String urandomUuid() {
         byte[] b = new byte[16];
         try (java.io.FileInputStream in = new java.io.FileInputStream("/dev/urandom")) {
@@ -78,7 +78,8 @@ public abstract class UserServiceRecord {
                 n += r;
             }
         } catch (java.io.IOException e) {
-            new java.util.Random(System.nanoTime() ^ android.os.Process.myPid()).nextBytes(b);
+            // A guessable token would let another app take the service, so don't start one at all.
+            throw new IllegalStateException("No secure random source for the service token", e);
         }
         java.nio.ByteBuffer buf = java.nio.ByteBuffer.wrap(b);
         return new UUID(buf.getLong(), buf.getLong()).toString();

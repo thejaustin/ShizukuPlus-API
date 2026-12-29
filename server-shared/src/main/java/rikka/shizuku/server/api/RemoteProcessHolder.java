@@ -161,7 +161,9 @@ public class RemoteProcessHolder extends IRemoteProcess.Stub {
     @Override
     public void destroy() {
         process.destroy();
-        unlink();
+        // destroy() only asks. A command that ignores it is asked again when its owner dies, so keep
+        // the link until it has really ended; the sweep drops it then.
+        if (hasExited()) unlink();
     }
 
     @Override

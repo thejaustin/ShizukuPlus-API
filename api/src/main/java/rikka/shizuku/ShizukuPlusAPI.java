@@ -1037,7 +1037,7 @@ public class ShizukuPlusAPI {
             catch (RemoteException e) { Log.w(TAG, "getAppDataDir " + packageName, e); return null; }
         }
 
-        /** Suspends an app until the time is up; the server undoes it even if your app is gone. 0 = until reboot. */
+        /** Suspends an app until the time is up; the server undoes it even if your app is gone. 0 = until reboot, only with {@code clearOnBoot}. */
         public static boolean suspendAppWithLease(@NonNull String packageName, long maxDurationMs, boolean clearOnBoot) {
             IPackageGovernorPlus s = getService();
             if (s == null) return false;
