@@ -52,11 +52,44 @@ public abstract class UserServiceRecord {
     private volatile int bindGeneration = 0;
     private final Set<IBinder> pendingRetryBinders = ConcurrentHashMap.newKeySet();
 
+    /**
+     * UUID.randomUUID() needs SecureRandom, and on some Android 8.1/9 builds Conscrypt's native
+     * library can't load inside app_process, so it throws a LinkageError on every call. Fall back
+     * to /dev/urandom there rather than failing every bindUserService.
+     */
+    private static String newToken() {
+        String random;
+        try {
+            random = UUID.randomUUID().toString();
+        } catch (LinkageError e) {
+            random = urandomUuid();
+        }
+        return random + "-" + System.currentTimeMillis();
+    }
+
+    /** The token gates who gets the service binder, so it only ever comes from a secure source. */
+    private static String urandomUuid() {
+        byte[] b = new byte[16];
+        try (java.io.FileInputStream in = new java.io.FileInputStream("/dev/urandom")) {
+            int n = 0;
+            while (n < b.length) {
+                int r = in.read(b, n, b.length - n);
+                if (r < 0) throw new java.io.IOException("short read");
+                n += r;
+            }
+        } catch (java.io.IOException e) {
+            // A guessable token would let another app take the service, so don't start one at all.
+            throw new IllegalStateException("No secure random source for the service token", e);
+        }
+        java.nio.ByteBuffer buf = java.nio.ByteBuffer.wrap(b);
+        return new UUID(buf.getLong(), buf.getLong()).toString();
+    }
+
     public UserServiceRecord(int versionCode, boolean daemon, String packageName, int userId) {
         this.versionCode = versionCode;
         this.packageName = packageName;
         this.userId = userId;
-        this.token = UUID.randomUUID().toString() + "-" + System.currentTimeMillis();
+        this.token = newToken();
         this.deathRecipient = () -> {
             LOGGER.v("Binder for service record %s is dead", token);
             removeSelf();

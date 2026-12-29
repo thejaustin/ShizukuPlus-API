@@ -170,9 +170,9 @@ interface IBackupRestorePlus {
 
     /**
      * Request a BackupManager backup for the given package.
-     * Uses 'bmgr backup <pkg>'. This schedules a backup via the active transport
-     * (Google account backup, local transport, etc.).
-     * Returns false if bmgr is not available or the request fails.
+     * Runs 'bmgr backupnow <pkg>' on the active transport (Google account backup, local
+     * transport, etc.) and waits for it, up to 10 minutes: don't call this on the main thread.
+     * Returns true only when Android reports that this package was backed up.
      */
     boolean requestBmgrBackup(String packageName);
 

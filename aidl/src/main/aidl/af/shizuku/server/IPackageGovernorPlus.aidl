@@ -77,4 +77,30 @@ interface IPackageGovernorPlus {
      * Returns null if the package is not installed.
      */
     String getAppDataDir(String packageName);
+
+    // New methods go at the end: the transaction codes of the ones above follow their order.
+
+    /**
+     * Suspends an app for a limited time. The server gives it back when {@code maxDurationMs} is
+     * over, when the last app holding a lease on it lets go or is uninstalled, and, with
+     * {@code clearOnBoot}, at the first server start after a reboot. The calling app does not need
+     * to be running for that.
+     *
+     * Calling again replaces your lease. {@code maxDurationMs} of 0 means no time limit and is only
+     * accepted with {@code clearOnBoot}. False when the app was already suspended by something else:
+     * the server would otherwise undo a suspension it did not make.
+     */
+    boolean suspendAppWithLease(String packageName, long maxDurationMs, boolean clearOnBoot);
+
+    /** Ends all of the calling app's leases. Returns how many apps can be used again. */
+    int unsuspendAllByCaller();
+
+    /** Apps the calling app holds a lease on. */
+    List<String> getSuspendedAppsByCaller();
+
+    /**
+     * Turns an app off or on for the calling user, like "Disable" in its App info page. System apps
+     * the phone needs are refused.
+     */
+    boolean setAppEnabled(String packageName, boolean enabled);
 }

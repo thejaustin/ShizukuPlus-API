@@ -4,6 +4,8 @@
 #include <fcntl.h>
 #include <cstdlib>
 #include <wait.h>
+#include <csignal>
+#include <cstdio>
 #include <android/log.h>
 #include <pthread.h>
 #include "logging.h"
@@ -53,6 +55,37 @@ static void initVectorFromBlock(const char **vector, const char *block, int coun
         while (*(p++));
     }
     vector[count] = nullptr;
+}
+
+// True until waitFor has collected the child. After that the pid can belong to somebody else.
+static bool isUncollectedChild(pid_t pid) {
+    siginfo_t info{};
+    return TEMP_FAILURE_RETRY(waitid(P_PID, pid, &info, WEXITED | WNOHANG | WNOWAIT)) == 0;
+}
+
+// nohup, or a program that chose to outlive its terminal.
+static bool ignoresHangUp(pid_t pid) {
+    char path[32];
+    snprintf(path, sizeof(path), "/proc/%d/status", pid);
+    FILE *file = fopen(path, "re");
+    if (!file) return false;
+    char line[256];
+    unsigned long long ignored = 0;
+    while (fgets(line, sizeof(line), file)) {
+        if (sscanf(line, "SigIgn: %llx", &ignored) == 1) break;
+    }
+    fclose(file);
+    return ignored & (1ULL << (SIGHUP - 1));
+}
+
+// The terminal is gone: hang up like a closed terminal does, so nohup keeps working, then insist.
+static void hangUp(pid_t pid) {
+    if (!isUncollectedChild(pid)) return;
+
+    LOGW("client dead, hang up %d", pid);
+    kill(-pid, SIGHUP); // the child called setsid, so its group has its own pid
+    sleep(2);
+    if (isUncollectedChild(pid) && !ignoresHangUp(pid)) kill(pid, SIGKILL);
 }
 
 static jintArray RishHost_startHost(
@@ -139,17 +172,20 @@ static jintArray RishHost_startHost(
             kill(pid, SIGKILL);
         };
 
+        auto gone = [pid]() { hangUp(pid); };
+
         if (in_tty) {
-            transfer_async(stdin_read, ptmx/*, func*/);
+            // Its own copy: the output side closes ptmx, and closing a number twice can hit another file.
+            transfer_async(stdin_read, fcntl(ptmx, F_DUPFD_CLOEXEC, 0)/*, func*/);
         } else {
             transfer_async(stdin_read, stdin_pipe[1]/*, func*/);
             close(stdin_pipe[0]);
         }
 
         if (out_tty) {
-            transfer_async(ptmx, stdout_write, func);
+            transfer_async(ptmx, stdout_write, func, true, true, gone);
         } else {
-            transfer_async(stdout_pipe[0], stdout_write, func);
+            transfer_async(stdout_pipe[0], stdout_write, func, true, true, gone);
             close(stdout_pipe[1]);
         }
 
@@ -167,6 +203,10 @@ static jintArray RishHost_startHost(
             PLOGE("setsid");
             exit(1);
         }
+
+        // The starter ignores these for the server, and a command would inherit that: closing the
+        // terminal could not end it.
+        for (int sig: {SIGHUP, SIGPIPE, SIGTERM, SIGQUIT, SIGTSTP}) signal(sig, SIG_DFL);
 
         if (pdir) {
             LOGD("attempt to chdir %s", pdir);
@@ -229,6 +269,12 @@ static jintArray RishHost_startHost(
 
         if (pts != -1) {
             close(pts);
+        }
+
+        // Nothing of the server's may leak into the command. A background job that kept the server's
+        // instance lock open stopped every later server from starting.
+        for (int fd = STDERR_FILENO + 1, max = (int) sysconf(_SC_OPEN_MAX); fd < max; ++fd) {
+            fcntl(fd, F_SETFD, FD_CLOEXEC);
         }
 
         if (envv) {

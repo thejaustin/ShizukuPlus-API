@@ -31,6 +31,7 @@ import af.shizuku.server.IBackupRestorePlus;
 import af.shizuku.server.IApkPatcher;
 import af.shizuku.server.IDeviceControlPlus;
 import af.shizuku.server.ITaskManagerPlus;
+import af.shizuku.server.ITaskStackCallback;
 import moe.shizuku.server.IShizukuService;
 import af.shizuku.server.IStorageProxy;
 import af.shizuku.server.IVirtualMachineManager;
@@ -335,6 +336,58 @@ public class ShizukuPlusAPI {
             return false;
         }
 
+        /**
+         * Create or replace one of this app's resource overlays and turn it on (Android 12+, root server).
+         * The arrays are parallel; see IOverlayManagerPlus for names, types and values.
+         *
+         * @return false when Shizuku+ isn't connected or is too old to have this
+         * @throws UnsupportedOperationException when the server doesn't run as root
+         * @throws RuntimeException              when an argument is wrong or the system refuses
+         */
+        public static boolean setResourceOverlay(
+                @NonNull String name, @NonNull String targetPackage,
+                @NonNull String[] resourceNames, @NonNull int[] types, @NonNull String[] values) {
+            IOverlayManagerPlus s = getService();
+            if (s != null) {
+                try { return s.setResourceOverlay(name, targetPackage, resourceNames, types, values); }
+                catch (RemoteException e) { Log.w(TAG, "setResourceOverlay " + name, e); }
+            }
+            return false;
+        }
+
+        /** Turn one of this app's resource overlays on or off. Throws like {@link #setResourceOverlay}. */
+        public static boolean setResourceOverlayEnabled(@NonNull String name, boolean enabled) {
+            IOverlayManagerPlus s = getService();
+            if (s != null) {
+                try { return s.setResourceOverlayEnabled(name, enabled); }
+                catch (RemoteException e) { Log.w(TAG, "setResourceOverlayEnabled " + name, e); }
+            }
+            return false;
+        }
+
+        /** Turn off and delete one of this app's resource overlays. Throws like {@link #setResourceOverlay}. */
+        public static boolean removeResourceOverlay(@NonNull String name) {
+            IOverlayManagerPlus s = getService();
+            if (s != null) {
+                try { return s.removeResourceOverlay(name); }
+                catch (RemoteException e) { Log.w(TAG, "removeResourceOverlay " + name, e); }
+            }
+            return false;
+        }
+
+        /** This app's resource overlays as "name:true" or "name:false". Throws like {@link #setResourceOverlay}. */
+        @NonNull
+        public static List<String> getResourceOverlays() {
+            IOverlayManagerPlus s = getService();
+            if (s != null) {
+                try {
+                    List<String> overlays = s.getResourceOverlays();
+                    if (overlays != null) return overlays;
+                } catch (RemoteException e) { Log.w(TAG, "getResourceOverlays", e); }
+            }
+            return Collections.emptyList();
+        }
+
         /** [Ghost Bridge] Prepares an OverlayFS shadow mount for rootless system modification simulation. */
         public static boolean prepareShadowMount(@NonNull String callingPackage, @NonNull String partition) {
             IOverlayManagerPlus s = getService();
@@ -353,6 +406,15 @@ public class ShizukuPlusAPI {
                 catch (RemoteException e) { Log.w(TAG, "setActiveThemePackage " + packageName, e); }
             }
             return false;
+        }
+
+        /** The value "package:type/name" has with active overlays applied, or null. */
+        @Nullable
+        public static String lookupResource(@NonNull String packageName, @NonNull String resourceName) {
+            IOverlayManagerPlus s = getService();
+            if (s == null) return null;
+            try { return s.lookupResource(packageName, resourceName); }
+            catch (RemoteException e) { Log.w(TAG, "lookupResource", e); return null; }
         }
     }
 
@@ -422,6 +484,32 @@ public class ShizukuPlusAPI {
             if (s == null) return;
             try { s.setAlwaysOnTop(taskId, enabled); }
             catch (RemoteException e) { Log.w(TAG, "setAlwaysOnTop task=" + taskId, e); }
+        }
+
+        public static final String FEATURE_FORCE_RESIZABLE = "force_resizable";
+        public static final String FEATURE_PIN_TO_REGION = "pin_to_region";
+        public static final String FEATURE_BUBBLE = "bubble";
+        public static final String FEATURE_ALWAYS_ON_TOP = "always_on_top";
+        public static final String FEATURE_IMMERSIVE_MODE = "immersive_mode";
+        public static final String FEATURE_DEX_HIGH_REFRESH_RATE = "dex_high_refresh_rate";
+
+        /** Whether a FEATURE_* does something on this device. False on older servers, which cannot tell. */
+        public static boolean isFeatureSupported(@NonNull String feature) {
+            IWindowManagerPlus s = getService();
+            if (s == null) return false;
+            try { return s.isFeatureSupported(feature); }
+            catch (RemoteException e) { Log.w(TAG, "isFeatureSupported", e); return false; }
+        }
+
+        /** Every FEATURE_* that works on this device. Empty on older servers. */
+        @NonNull
+        public static List<String> getSupportedFeatures() {
+            IWindowManagerPlus s = getService();
+            if (s == null) return Collections.emptyList();
+            try {
+                List<String> result = s.getSupportedFeatures();
+                return result != null ? result : Collections.emptyList();
+            } catch (RemoteException e) { Log.w(TAG, "getSupportedFeatures", e); return Collections.emptyList(); }
         }
     }
 
@@ -553,6 +641,22 @@ public class ShizukuPlusAPI {
             if (s == null) return false;
             try { return s.moveTileToPosition(tileSpec, position); }
             catch (RemoteException e) { Log.w(TAG, "moveTileToPosition " + tileSpec, e); return false; }
+        }
+
+        /** Keeps the shade shut while your process lives. Keep one Binder as the token and pass it both times. */
+        public static boolean setExpansionDisabled(boolean disabled, @NonNull IBinder token) {
+            IStatusBarGovernorPlus s = getService();
+            if (s == null) return false;
+            try { return s.setExpansionDisabled(disabled, token); }
+            catch (RemoteException e) { Log.w(TAG, "setExpansionDisabled", e); return false; }
+        }
+
+        /** Opens the notification shade. */
+        public static boolean expandNotifications() {
+            IStatusBarGovernorPlus s = getService();
+            if (s == null) return false;
+            try { return s.expandNotifications(); }
+            catch (RemoteException e) { Log.w(TAG, "expandNotifications", e); return false; }
         }
     }
 
@@ -931,6 +1035,41 @@ public class ShizukuPlusAPI {
             if (s == null) return null;
             try { return s.getAppDataDir(packageName); }
             catch (RemoteException e) { Log.w(TAG, "getAppDataDir " + packageName, e); return null; }
+        }
+
+        /** Suspends an app until the time is up; the server undoes it even if your app is gone. 0 = until reboot, only with {@code clearOnBoot}. */
+        public static boolean suspendAppWithLease(@NonNull String packageName, long maxDurationMs, boolean clearOnBoot) {
+            IPackageGovernorPlus s = getService();
+            if (s == null) return false;
+            try { return s.suspendAppWithLease(packageName, maxDurationMs, clearOnBoot); }
+            catch (RemoteException e) { Log.w(TAG, "suspendAppWithLease", e); return false; }
+        }
+
+        /** Ends every lease your app holds; returns how many apps can be used again. */
+        public static int unsuspendAllByCaller() {
+            IPackageGovernorPlus s = getService();
+            if (s == null) return 0;
+            try { return s.unsuspendAllByCaller(); }
+            catch (RemoteException e) { Log.w(TAG, "unsuspendAllByCaller", e); return 0; }
+        }
+
+        /** Apps your app holds a lease on. */
+        @NonNull
+        public static List<String> getSuspendedAppsByCaller() {
+            IPackageGovernorPlus s = getService();
+            if (s == null) return Collections.emptyList();
+            try {
+                List<String> result = s.getSuspendedAppsByCaller();
+                return result != null ? result : Collections.emptyList();
+            } catch (RemoteException e) { Log.w(TAG, "getSuspendedAppsByCaller", e); return Collections.emptyList(); }
+        }
+
+        /** Turns an app off or on for this user. System apps the phone needs are refused. */
+        public static boolean setAppEnabled(@NonNull String packageName, boolean enabled) {
+            IPackageGovernorPlus s = getService();
+            if (s == null) return false;
+            try { return s.setAppEnabled(packageName, enabled); }
+            catch (RemoteException e) { Log.w(TAG, "setAppEnabled", e); return false; }
         }
     }
 
@@ -2023,6 +2162,79 @@ public class ShizukuPlusAPI {
             try { return s.getSetting(namespace, key); }
             catch (RemoteException e) { Log.w(TAG, "getSetting", e); return null; }
         }
+
+        public static boolean setLocationEnabled(boolean enabled) {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.setLocationEnabled(enabled); }
+            catch (RemoteException e) { Log.w(TAG, "setLocationEnabled", e); return false; }
+        }
+
+        /** "yes", "no" or "auto". */
+        public static boolean setNightMode(@NonNull String mode) {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.setNightMode(mode); }
+            catch (RemoteException e) { Log.w(TAG, "setNightMode", e); return false; }
+        }
+
+        /** "none" (total silence), "priority", "alarms" or "off". */
+        public static boolean setDoNotDisturb(@NonNull String mode) {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.setDoNotDisturb(mode); }
+            catch (RemoteException e) { Log.w(TAG, "setDoNotDisturb", e); return false; }
+        }
+
+        public static boolean setBatterySaverEnabled(boolean enabled) {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.setBatterySaverEnabled(enabled); }
+            catch (RemoteException e) { Log.w(TAG, "setBatterySaverEnabled", e); return false; }
+        }
+
+        /** Level 0-100, or -1 to keep the current one. */
+        public static boolean setExtraDim(boolean enabled, int level) {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.setExtraDim(enabled, level); }
+            catch (RemoteException e) { Log.w(TAG, "setExtraDim", e); return false; }
+        }
+
+        public static boolean setAlwaysOnDisplayEnabled(boolean enabled) {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.setAlwaysOnDisplayEnabled(enabled); }
+            catch (RemoteException e) { Log.w(TAG, "setAlwaysOnDisplayEnabled", e); return false; }
+        }
+
+        public static boolean lockScreen() {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.lockScreen(); }
+            catch (RemoteException e) { Log.w(TAG, "lockScreen", e); return false; }
+        }
+
+        public static boolean wakeScreen() {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.wakeScreen(); }
+            catch (RemoteException e) { Log.w(TAG, "wakeScreen", e); return false; }
+        }
+
+        public static boolean restartSystemUi() {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.restartSystemUi(); }
+            catch (RemoteException e) { Log.w(TAG, "restartSystemUi", e); return false; }
+        }
+
+        public static boolean deleteSetting(@NonNull String namespace, @NonNull String key) {
+            IDeviceControlPlus s = getService();
+            if (s == null) return false;
+            try { return s.deleteSetting(namespace, key); }
+            catch (RemoteException e) { Log.w(TAG, "deleteSetting", e); return false; }
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -2083,6 +2295,60 @@ public class ShizukuPlusAPI {
             if (s == null) return false;
             try { return s.removeTask(taskId); }
             catch (RemoteException e) { Log.w(TAG, "removeTask " + taskId, e); return false; }
+        }
+
+        /** Result key of getRecentTasks: int[] of WindowConfiguration modes (0 = unknown). Absent on older servers. */
+        public static final String KEY_WINDOWING_MODES = "windowingModes";
+        /** Result key of getRecentTasks: long[] of SystemClock.elapsedRealtime() values (0 = unknown). Absent on older servers. */
+        public static final String KEY_LAST_ACTIVE_TIMES = "lastActiveTimes";
+        /** Result key of getRecentTasks: String[] of titles the tasks set themselves ("" = none). Absent on older servers. */
+        public static final String KEY_TASK_LABELS = "taskLabels";
+
+        public static final String FEATURE_SPLIT_SCREEN = "split_screen";
+        public static final String FEATURE_TASK_EVENTS = "task_events";
+        public static final int SPLIT_SIDE_TOP_OR_LEFT = 0;
+        public static final int SPLIT_SIDE_BOTTOM_OR_RIGHT = 1;
+
+        /** Removes several tasks in one call; returns how many were removed. 0 on servers without it. */
+        public static int removeTasks(@NonNull int[] taskIds) {
+            ITaskManagerPlus s = getService();
+            if (s == null) return 0;
+            try { return s.removeTasks(taskIds); }
+            catch (RemoteException e) { Log.w(TAG, "removeTasks", e); return 0; }
+        }
+
+        /** Task changes until unregistered. Register again when the Shizuku binder comes back. */
+        public static boolean registerTaskStackCallback(@NonNull ITaskStackCallback callback) {
+            ITaskManagerPlus s = getService();
+            if (s == null) return false;
+            try { return s.registerTaskStackCallback(callback); }
+            catch (RemoteException e) { Log.w(TAG, "registerTaskStackCallback", e); return false; }
+        }
+
+        public static boolean unregisterTaskStackCallback(@NonNull ITaskStackCallback callback) {
+            ITaskManagerPlus s = getService();
+            if (s == null) return false;
+            try { return s.unregisterTaskStackCallback(callback); }
+            catch (RemoteException e) { Log.w(TAG, "unregisterTaskStackCallback", e); return false; }
+        }
+
+        /** See {@link #FEATURE_SPLIT_SCREEN}. */
+        public static boolean startTaskInSplitScreen(int taskId, int side) {
+            ITaskManagerPlus s = getService();
+            if (s == null) return false;
+            try { return s.startTaskInSplitScreen(taskId, side); }
+            catch (RemoteException e) { Log.w(TAG, "startTaskInSplitScreen", e); return false; }
+        }
+
+        /** Which FEATURE_* work here. Empty on older servers. */
+        @NonNull
+        public static List<String> getSupportedFeatures() {
+            ITaskManagerPlus s = getService();
+            if (s == null) return Collections.emptyList();
+            try {
+                List<String> result = s.getSupportedFeatures();
+                return result != null ? result : Collections.emptyList();
+            } catch (RemoteException e) { Log.w(TAG, "getSupportedFeatures", e); return Collections.emptyList(); }
         }
     }
 }
