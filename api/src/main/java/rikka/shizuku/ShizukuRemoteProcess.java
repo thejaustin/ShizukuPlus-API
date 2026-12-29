@@ -26,6 +26,13 @@ public class ShizukuRemoteProcess extends Process implements Parcelable {
     private OutputStream os;
     private InputStream is;
 
+    private final IBinder.DeathRecipient deathRecipient = () -> {
+        this.remote = null;
+        Log.v(TAG, "remote process is dead");
+
+        CACHE.remove(ShizukuRemoteProcess.this);
+    };
+
     ShizukuRemoteProcess(IRemoteProcess remote) {
         // The service returns null when the privileged process could not be started (e.g. the
         // command failed to spawn, or a stale server rejected the call). Fail with a clear,
@@ -36,18 +43,29 @@ public class ShizukuRemoteProcess extends Process implements Parcelable {
         }
         this.remote = remote;
         try {
-            this.remote.asBinder().linkToDeath((IBinder.DeathRecipient) () -> {
-                this.remote = null;
-                Log.v(TAG, "remote process is dead");
-
-                CACHE.remove(ShizukuRemoteProcess.this);
-            }, 0);
+            this.remote.asBinder().linkToDeath(deathRecipient, 0);
         } catch (RemoteException e) {
             Log.e(TAG, "linkToDeath", e);
         }
 
         // The reference to the binder object must be hold
         CACHE.add(this);
+    }
+
+    /**
+     * Once the command has ended there is no death left to wait for, so stop holding on to it:
+     * otherwise every command ever run stays in memory, here and in the service, until the service
+     * dies. The object itself keeps working for whoever still has it.
+     */
+    private void release() {
+        if (!CACHE.remove(this)) return;
+        IRemoteProcess remote = this.remote;
+        if (remote == null) return;
+        try {
+            remote.asBinder().unlinkToDeath(deathRecipient, 0);
+        } catch (java.util.NoSuchElementException ignored) {
+            // The service died just now, which already unlinked it.
+        }
     }
 
     @Override
@@ -86,7 +104,9 @@ public class ShizukuRemoteProcess extends Process implements Parcelable {
     @Override
     public int waitFor() throws InterruptedException {
         try {
-            return remote.waitFor();
+            int exitCode = remote.waitFor();
+            release();
+            return exitCode;
         } catch (RemoteException e) {
             throw new RuntimeException(e);
         }
@@ -110,6 +130,7 @@ public class ShizukuRemoteProcess extends Process implements Parcelable {
         } catch (RemoteException e) {
             Log.w(TAG, "destroy: remote process already gone", e);
         }
+        release();
     }
 
     public boolean alive() {
@@ -124,7 +145,9 @@ public class ShizukuRemoteProcess extends Process implements Parcelable {
 
     public boolean waitForTimeout(long timeout, TimeUnit unit) throws InterruptedException {
         try {
-            return remote.waitForTimeout(timeout, unit.toString());
+            boolean ended = remote.waitForTimeout(timeout, unit.toString());
+            if (ended) release();
+            return ended;
         } catch (RemoteException e) {
             throw new RuntimeException(e);
         }
