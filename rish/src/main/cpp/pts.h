@@ -12,7 +12,10 @@ int make_tty_raw(int fd, termios &old_termios);
 
 int restore_fd(int fd, const termios &old_termios);
 
-void transfer_async(int in, int out, const std::function<void()> &function = nullptr, bool close_in = true, bool close_out = true);
+// function runs when the transfer ends. With reader_gone, the transfer also ends as soon as the reader of
+// `out` is closed, and reader_gone runs instead of function.
+void transfer_async(int in, int out, const std::function<void()> &function = nullptr, bool close_in = true, bool close_out = true,
+                    const std::function<void()> &reader_gone = nullptr);
 
 int open_ptmx();
 

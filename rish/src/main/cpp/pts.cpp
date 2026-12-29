@@ -6,6 +6,7 @@
 #include <android/log.h>
 #include <pthread.h>
 #include <sys/sendfile.h>
+#include <poll.h>
 #include <functional>
 #include "logging.h"
 
@@ -57,14 +58,34 @@ struct transfer_thread_data {
     bool close_in;
     bool close_out;
     std::function<void()> function;
+    std::function<void()> reader_gone;
 };
 
-void transfer(int in, int out, bool close_in, bool close_out, const std::function<void()> &function) {
+// Waits until there is something to read. Returns false once nobody can read `out` any more: a pipe
+// reports POLLERR as soon as its last reader is closed, even if nothing is ever written to it.
+static bool wait_for_input(int in, int out) {
+    pollfd fds[2]{{in, POLLIN, 0}, {out, 0, 0}};
+    if (TEMP_FAILURE_RETRY(poll(fds, 2, -1)) == -1) {
+        PLOGE("poll");
+        return true; // let read() decide
+    }
+    return (fds[1].revents & POLLERR) == 0;
+}
+
+void transfer(int in, int out, bool close_in, bool close_out,
+              const std::function<void()> &function, const std::function<void()> &reader_gone) {
     char buf[8192];
     int len;
-    while ((len = TEMP_FAILURE_RETRY(read(in, buf, 8192))) > 0) {
+    bool gone = false;
+    while (true) {
+        if (reader_gone && !wait_for_input(in, out)) {
+            gone = true;
+            break;
+        }
+        if ((len = TEMP_FAILURE_RETRY(read(in, buf, 8192))) <= 0) break;
         if (write_full(out, buf, len) == -1) {
             //PLOGE("write");
+            gone = true;
             break;
         }
     }
@@ -72,19 +93,21 @@ void transfer(int in, int out, bool close_in, bool close_out, const std::functio
 
     if (close_in) close(in);
     if (close_out) close(out);
-    if (function) function();
+    if (gone && reader_gone) reader_gone();
+    else if (function) function();
 }
 
 static void *transfer_thread(void *_data) {
     auto data = (transfer_thread_data *) _data;
-    transfer(data->in, data->out, data->close_in, data->close_out, data->function);
+    transfer(data->in, data->out, data->close_in, data->close_out, data->function, data->reader_gone);
     delete data;
     return nullptr;
 }
 
-void transfer_async(int in, int out, const std::function<void()> &function, bool close_in, bool close_out) {
+void transfer_async(int in, int out, const std::function<void()> &function, bool close_in, bool close_out,
+                    const std::function<void()> &reader_gone) {
     pthread_t pthread;
-    auto *data = new transfer_thread_data{in, out, close_in, close_out, function};
+    auto *data = new transfer_thread_data{in, out, close_in, close_out, function, reader_gone};
     pthread_create(&pthread, nullptr, transfer_thread, data);
 }
 

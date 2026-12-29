@@ -60,7 +60,7 @@ public class RishHost {
     private final int stderr;
     private int pid;
     private int ptmx;
-    private int exitCode = Integer.MAX_VALUE;
+    private volatile int exitCode = Integer.MAX_VALUE;
     private Thread waitThread;
 
     public RishHost(
@@ -117,6 +117,8 @@ public class RishHost {
     public void setWindowSize(long size) {
         Log.d(TAG, "setWindowSize");
 
+        // Once the command has ended ptmx is closed, and its number may belong to another file.
+        if (exitCode != Integer.MAX_VALUE) return;
         setWindowSize(ptmx, size);
     }
 
