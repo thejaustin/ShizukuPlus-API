@@ -8,52 +8,25 @@ Shizuku+-API eliminates the boilerplate associated with standard Shizuku develop
 
 *   **Synchronous Shell Execution**: No more managing `InputStream`, `ErrorStream`, and threads. Get a clean `CommandResult` in one line.
 *   **High-Level Utilities**: Dedicated classes for managing **System Settings**, **Package Installation**, and **System Overlays (RRO)**.
-*   **Dhizuku (Device Owner) Integration**: Directly access the `DevicePolicyManager` binder without requiring the user to perform a factory reset or complex ADB setup.
+*   **Dhizuku (Device Owner) Integration**: Directly access the `DevicePolicyManager` binder while Dhizuku Mode is on in Shizuku+.
 *   **Universal Compatibility**: Automatically detects if the server is Shizuku+ or standard Shizuku. Uses direct AIDL stubs for Plus servers; falls back to `Shizuku.newProcess` shell execution on standard Shizuku.
 
 ## 🚀 Plus API Features
 
-Shizuku+-API includes exclusive interfaces for advanced system interaction:
+Extra interfaces that stock Shizuku doesn't have. They only work on Shizuku+, and the ones marked experimental are off until the user turns them on, so always check for `null` or `false`. [Feature status](https://github.com/thejaustin/ShizukuPlus/blob/master/docs/feature-status.md) says how finished each one is.
 
-### 1. AVF (Virtual Machine) Manager
-Manage isolated Linux environments via the Android Virtualization Framework.
-*   **Capabilities**: Create, start, and manage Microdroid or Debian-based VMs.
-*   **Use Case**: Run hardware-accelerated Linux GUI apps or secure isolated services.
+| API | What it does | Good to know |
+|---|---|---|
+| **Storage proxy** | Opens files in shared storage and installed APKs | Other apps' private data is off by default. The user has to turn it on in Developer options, and `/data/data/` also needs root. |
+| **Network & DNS governor** | Sets Private DNS, limits an app's background data on metered networks | Not a firewall. |
+| **Process control** (Activity Manager Plus) | Kills apps, sets standby buckets | Core system apps are refused. |
+| **Intelligence Bridge** (AI Core Plus), experimental | Pixel colors, layer captures and system context for AI tools | NPU scheduling isn't supported; the call says so. |
+| **Window Manager Plus**, experimental | Free-form resizing, the Bubble Bar, keeping overlays alive | |
+| **System theming bridge** (Overlay Manager Plus), experimental | Turns system overlays on and off without root | Hex Installer theming is still reported as not working. |
+| **VM Manager**, experimental | Virtual machines through Android's virtualization framework (AVF) | Not working yet. Needs AVF in the phone's firmware. |
+| **Continuity Bridge**, experimental | Hands tasks from one Shizuku+ device to another | Not working yet. |
 
-### 2. Privileged Storage Proxy
-Bypass SAF (Storage Access Framework) limitations for verified power-user tools.
-*   **Capabilities**: Obtain `FileDescriptors` for restricted paths like `/data/data/`.
-*   **Security**: Requires explicit biometric/user confirmation via the Shizuku+ manager.
-
-### 3. Intelligence Bridge (AI Core Plus)
-Access privileged system intelligence and hardware accelerators.
-*   **Capabilities**: High-priority NPU scheduling and privileged screen context sampling (EyeDropper extension).
-*   **Use Case**: Advanced automation and context-aware accessibility tools.
-
-### 4. Window Manager Plus (Desktop Mode)
-Take control of the desktop windowing experience.
-*   **Capabilities**: Force free-form resizing, manage the system "Bubble Bar," and set "Always on Top" windows.
-
-### 5. System Theming Bridge (Overlay Manager Plus)
-Expose privileged overlay management.
-*   **Capabilities**: Enable/disable system UI overlays without root.
-*   **Use Case**: Rootless theming engines (like Hex Installer).
-
-### 6. Network & DNS Governor
-Manage network restrictions and routing.
-*   **Capabilities**: Set system-wide Private DNS and manage iptables rules via routing/VPN.
-*   **Use Case**: Rootless ad-blockers (AdAway) and firewalls (AFWall+).
-
-### 7. Deep Process Control (Activity Manager Plus)
-Advanced memory and process management.
-*   **Capabilities**: Deeply kill background apps and manage standby buckets.
-*   **Use Case**: Performance optimizers (Thanox, 3C Toolbox).
-
-### 8. Continuity Bridge
-Seamless multi-device state synchronization.
-*   **Capabilities**: Sync app states and privileged task handoffs between devices running Shizuku+.
-
-### 9. Task Manager Plus (Recents)
+### Task Manager Plus (Recents)
 Read and control the recent-tasks list, for launchers and replacement recents screens.
 *   **Capabilities**: List recent tasks, read task thumbnails, bring a task to the front, remove a task.
 *   **Feature flag**: `task_manager_plus` (on by default); scope: `activity_manager`.
@@ -123,7 +96,7 @@ ShizukuPlusAPI.WindowManager.forceResizable("com.example.app", true);
 ```
 
 ### 4. Storage Access
-Access a file in an app's private data directory (requires user confirmation):
+Access a file in an app's private data directory (needs root, and the user has to allow private app data in Developer options):
 ```java
 ParcelFileDescriptor pfd = ShizukuPlusAPI.StorageProxy.openFile(
     "/data/data/com.example.app/files/config.json",
